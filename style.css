@@ -88,6 +88,12 @@ button { background: none; border: 0; padding: 0; cursor: pointer; }
 .tocca .riga .nome::after { content: ' ⇄'; opacity: .7; font-size: 15px; }
 .tocca .riga[data-senza] .nome::after { content: ''; }
 .segno { display: inline-block; margin-left: 6px; font-size: 13px; font-weight: 700; padding: 0 7px; border-radius: 999px; background: color-mix(in srgb, var(--su) 15%, transparent); white-space: nowrap; }
+/* La ricomposizione: le righe aggiunte in evidenza, quelle che saltano barrate */
+.riga .cambio { display: inline-block; margin-left: 6px; font-size: 13px; font-weight: 700; line-height: 1.5; padding: 0 7px; border-radius: 999px; background: var(--su); color: var(--fondo); white-space: nowrap; }
+.riga.nuovo .nome { font-weight: 700; }
+.riga.via .nome, .riga.via .q { text-decoration: line-through; opacity: .6; }
+.riga.via .cambio { background: transparent; color: inherit; box-shadow: inset 0 0 0 1px currentColor; }
+.numeri .apporto tbody tr:last-child td { font-weight: 700; }
 .dubbio { font-size: 15px; margin-top: 10px; color: var(--su2); }
 .suggerimento { font-size: 15px; margin-top: 10px; color: var(--su2); }
 

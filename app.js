@@ -39,6 +39,12 @@ const oggiId = () => D.giorni[(new Date().getDay() + 6) % 7].id;
 const giorno = id => D.giorni.find(g => g.id === id);
 const inStagione = mesi => !mesi || mesi.includes(MESE);
 
+/* La ricomposizione di Augusto: le sue voci stanno sopra il piano della dottoressa, in m.ar */
+const CAMBI = { nuovo: 'nuovo', tolto: 'tolto', 'a-cena': 'a cena', 'dall-arco': "dall'arco" };
+const conRicomp = () => persone().includes('a');
+const piattoDi = m => (chi === 'a' && m.piattoAr) || m.piatto;
+const segnato = d => (d > 0 ? `+${d}` : d < 0 ? `−${-d}` : '=');
+
 /* Cifratura */
 const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 const aB64 = u => btoa(String.fromCharCode(...u));
@@ -171,40 +177,46 @@ function bottoniChi() {
 
 function quantita(v) {
   if (!v) return '';
-  if (v.u === 'g') return `${v.q}<i>g${v.dubbio ? '*' : ''}</i>`;
+  if (v.u === 'g') return `${v.stima ? '~' : ''}${v.q}<i>g${v.dubbio ? '*' : ''}</i>`;
   if (v.u === 'n') return `${v.q}`;
   const u = v.u.startsWith('cucchiain') ? 'cucch.' : v.u;
   return `${v.q}<i>${u}</i>`;
 }
 
-const stessiAlimenti = (x, y) => x.length === y.length && x.every((v, i) => v.id === y[i].id);
+const stessiAlimenti = (x, y) => x.length === y.length && x.every((v, i) => v.id === y[i].id && !v.cambio && !y[i].cambio);
 
 function segnoStagione(v) {
   const info = D.alimenti[v.id];
   return info && info.stagione && !inStagione(info.stagione) ? '<span class="segno">fuori stagione</span>' : '';
 }
 
-function riga(nome, celle, attr = '', tag = 'div') {
-  return `<${tag} class="riga" ${attr}><span class="nome">${nome}</span>${celle.map(c => `<span class="q">${c}</span>`).join('')}</${tag}>`;
+function nomeVoce(v) {
+  const c = v.cambio ? `<span class="cambio">${esc(CAMBI[v.cambio] + (v.stima ? ', stima' : ''))}</span>` : '';
+  return esc(v.nome) + segnoStagione(v) + c;
+}
+const classeVoce = v => (!v.cambio ? '' : ['tolto', 'a-cena'].includes(v.cambio) ? 'via' : 'nuovo');
+
+function riga(nome, celle, attr = '', tag = 'div', classe = '') {
+  return `<${tag} class="riga ${classe}" ${attr}><span class="nome">${nome}</span>${celle.map(c => `<span class="q">${c}</span>`).join('')}</${tag}>`;
 }
 
 /* La tabella dei grammi: una persona, due affiancate, o due gruppi se mangiano cose diverse */
 function tabella(m, { gid = null, voci = null } = {}) {
-  const a = voci ? voci.a : m.a, c = voci ? voci.c : m.c;
-  const attr = v => (gid ? `data-alimento="${esc(v.id)}" data-giorno="${gid}" ${alternativeDi(gid, v.id) ? '' : 'data-senza'}` : '');
+  const a = voci ? voci.a : (m.ar || m.a), c = voci ? voci.c : m.c;
+  const attr = v => (!gid ? '' : v.cambio ? 'data-senza' : `data-alimento="${esc(v.id)}" data-giorno="${gid}" ${alternativeDi(gid, v.id) ? '' : 'data-senza'}`);
   const tag = gid ? 'button' : 'div';
   const dubbi = [];
   const nota = v => { if (v.dubbio && !dubbi.includes(v.dubbio)) dubbi.push(v.dubbio); return ''; };
   let corpo;
   if (chi !== 'ac' || !a.length || !c.length) {
     const lista = chi === 'c' ? c : (chi === 'a' ? a : (a.length ? a : c));
-    corpo = lista.map(v => riga(esc(v.nome) + segnoStagione(v), [quantita(v) + nota(v)], attr(v), tag)).join('');
+    corpo = lista.map(v => riga(nomeVoce(v), [quantita(v) + nota(v)], attr(v), tag, classeVoce(v))).join('');
   } else if (stessiAlimenti(a, c)) {
     corpo = `<div class="due"><div class="riga capo"><span></span><span>${esc(nomeDi('a'))}</span><span>${esc(nomeDi('c'))}</span></div>` +
       a.map((v, i) => riga(esc(v.nome) + segnoStagione(v), [quantita(v) + nota(v), quantita(c[i]) + nota(c[i])], attr(v), tag)).join('') + '</div>';
   } else {
     corpo = [['a', a], ['c', c]].map(([k, l]) => `<div class="gruppo"><p class="gruppo-nome">${esc(nomeDi(k))}</p>` +
-      l.map(v => riga(esc(v.nome) + segnoStagione(v), [quantita(v) + nota(v)], attr(v), tag)).join('') + '</div>').join('');
+      l.map(v => riga(nomeVoce(v), [quantita(v) + nota(v)], attr(v), tag, classeVoce(v))).join('') + '</div>').join('');
   }
   return `<div class="tabella ${gid ? 'tocca' : ''}">${corpo}${dubbi.map(d => `<p class="dubbio">* ${esc(d)}</p>`).join('')}${gid ? '<p class="suggerimento">Tocca un alimento per vedere con cosa puoi sostituirlo.</p>' : ''}</div>`;
 }
@@ -278,7 +290,7 @@ function vistaGiorno(gid) {
     const n = ricetteDelPasto(m).length;
     const k = altriDelPasto(m).length + webDelPasto(m).length;
     const testa = `<div class="fascia-testa"><h2>${esc(nome)}</h2>${n ? `<span>${n + k} ricette</span>` : ''}</div>`;
-    const piatto = m.piatto ? `<p class="piatto">${esc(m.piatto)}</p>` : '';
+    const piatto = piattoDi(m) ? `<p class="piatto">${esc(piattoDi(m))}</p>` : '';
     const prime = ricetteDelPasto(m).sort((x, y) => D.ricette[x.id].a - D.ricette[y.id].a).slice(0, 4);
     const anteprima = prime.length ? `<ul class="anteprima">${prime.map(r => `<li><b>${D.ricette[r.id].a}</b><span>${esc(D.ricette[r.id].t)}</span></li>`).join('')}</ul>` : '';
     if (pid === 'arco') {
@@ -291,7 +303,17 @@ function vistaGiorno(gid) {
     <p>${eOggi ? `Oggi, ${esc(data)}` : 'Il menu di questo giorno'}</p>
     <nav class="settimana" aria-label="Giorni della settimana">${D.giorni.map((x, i) =>
       `<a href="#/giorno/${x.id}" aria-label="${esc(x.nome)}" class="${x.id === oggiId() ? 'oggi' : ''}"${x.id === gid ? ' aria-current="page"' : ''}>${LETTERE[i]}</a>`).join('')}</nav>
-  </header><div class="fasce">${fasce}</div></div>`;
+  </header><div class="fasce">${fasce}</div>${numeriDelGiorno(g)}</div>`;
+}
+
+function numeriDelGiorno(g) {
+  const t = g.ricomposizione;
+  if (!conRicomp() || !t) return '';
+  return `<section class="corpo numeri"><h2>Il giorno in numeri</h2>
+    <p class="sotto">${chi === 'ac' ? 'Per Augusto il' : 'Il'} menu della dottoressa con le modifiche per la palestra: in evidenza le aggiunte, barrato ciò che salta.</p>
+    ${tabellaApporto([['Dottoressa', t.piano], ['Ricomposizione', t.nuovo], ['Differenza', t.nuovo.map((x, i) => segnato(x - t.piano[i]))]])}
+    <p class="attesa-riga"><span class="etichetta attesa">Non prescritto</span> Le modifiche le ha proposte Claude: la dottoressa non le ha viste.</p>
+  </section>`;
 }
 
 /* Un pasto */
@@ -339,8 +361,9 @@ function vistaPasto(gid, pid) {
   app.innerHTML = `<div class="pannelli"><section class="eroe" data-pasto="${pid}">
       <div class="eroe-sopra"><a class="indietro" href="#/giorno/${gid}">${esc(g.nome)}</a>${bottoniChi()}</div>
       <h1>${esc(NOME_PASTO[pid])}</h1>
-      ${m.piatto ? `<p class="piatto">${esc(m.piatto)}</p>` : ''}
+      ${piattoDi(m) ? `<p class="piatto">${esc(piattoDi(m))}</p>` : ''}
       ${tabella(m, { gid })}
+      ${conRicomp() && (m.ar || []).some(v => v.cambio) ? '<p class="suggerimento">In evidenza le modifiche della ricomposizione. Ricette e proposte qui sotto sono per il pasto della dottoressa.</p>' : ''}
       <button class="cambia" data-sezione="${web.length ? 'web' : 'altri'}" data-vai>Cambia tutto il pasto<small>${web.length + altri.length} proposte con lo stesso apporto</small></button>
       ${dividi(m)}
     </section>
@@ -526,6 +549,9 @@ function vistaRegole() {
   app.innerHTML = `<header class="testa"><h1>Regole</h1><p>Le indicazioni della dottoressa, in breve.</p></header>
     <section class="corpo pieno regole" style="padding-top:0">
       ${D.regole.map(([t, l]) => `<div class="regola"><h2>${esc(t)}</h2><ul>${l.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`).join('')}
+      ${conRicomp() && D.ricomposizione ? `<div class="regola"><h2>La ricomposizione di Augusto</h2>
+        <p class="sotto">Le modifiche per la palestra, proposte da Claude e non prescritte: la dottoressa non le ha viste.</p>
+        <ul>${D.ricomposizione.regole.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
       <div class="regola"><h2>Questo dispositivo</h2>
         <p class="sotto">Piano aggiornato al ${esc(aggiornato)}.</p>
         <button class="azione" data-cambia>Cambia persona</button>
