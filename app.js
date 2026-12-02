@@ -39,7 +39,7 @@ const oggiId = () => D.giorni[(new Date().getDay() + 6) % 7].id;
 const giorno = id => D.giorni.find(g => g.id === id);
 const inStagione = mesi => !mesi || mesi.includes(MESE);
 
-/* La ricomposizione di Augusto: le sue voci stanno sopra il piano della dottoressa, in m.ar */
+/* La ricomposizione della persona 'a': le sue voci stanno sopra il piano della dottoressa, in m.ar */
 const CAMBI = { nuovo: 'nuovo', tolto: 'tolto', 'a-cena': 'a cena', 'dall-arco': "dall'arco" };
 const conRicomp = () => persone().includes('a');
 const piattoDi = m => (chi === 'a' && m.piattoAr) || m.piatto;
@@ -310,7 +310,7 @@ function numeriDelGiorno(g) {
   const t = g.ricomposizione;
   if (!conRicomp() || !t) return '';
   return `<section class="corpo numeri"><h2>Il giorno in numeri</h2>
-    <p class="sotto">${chi === 'ac' ? 'Per Augusto il' : 'Il'} menu della dottoressa con le modifiche per la palestra: in evidenza le aggiunte, barrato ciò che salta.</p>
+    <p class="sotto">${chi === 'ac' ? `Per ${esc(nomeDi('a'))} il` : 'Il'} menu della dottoressa con le modifiche per la palestra: in evidenza le aggiunte, barrato ciò che salta.</p>
     ${tabellaApporto([['Dottoressa', t.piano], ['Ricomposizione', t.nuovo], ['Differenza', t.nuovo.map((x, i) => segnato(x - t.piano[i]))]])}
     <p class="attesa-riga"><span class="etichetta attesa">Non prescritto</span> Le modifiche le ha proposte Claude: la dottoressa non le ha viste.</p>
   </section>`;
@@ -549,7 +549,7 @@ function vistaRegole() {
   app.innerHTML = `<header class="testa"><h1>Regole</h1><p>Le indicazioni della dottoressa, in breve.</p></header>
     <section class="corpo pieno regole" style="padding-top:0">
       ${D.regole.map(([t, l]) => `<div class="regola"><h2>${esc(t)}</h2><ul>${l.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`).join('')}
-      ${conRicomp() && D.ricomposizione ? `<div class="regola"><h2>La ricomposizione di Augusto</h2>
+      ${conRicomp() && D.ricomposizione ? `<div class="regola"><h2>La ricomposizione di ${esc(nomeDi('a'))}</h2>
         <p class="sotto">Le modifiche per la palestra, proposte da Claude e non prescritte: la dottoressa non le ha viste.</p>
         <ul>${D.ricomposizione.regole.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
       <div class="regola"><h2>Questo dispositivo</h2>
